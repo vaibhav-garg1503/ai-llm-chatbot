@@ -3,14 +3,25 @@ import os
 from dotenv import load_dotenv
 from google import genai
 from google.genai import types
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr, ValidationError
 
 
-# Define the expected response structure
+# Structure expected from Gemini
+class GeminiUserData(BaseModel):
+    name: str | None = None
+    age: int | None = None
+    email: str | None = None
+    city: str | None = None
+    profession: str | None = None
+
+
+# Final validated data
 class UserProfile(BaseModel):
-    name: str
-    city: str
-    profession: str
+    name: str | None = None
+    age: int | None = None
+    email: EmailStr | None = None
+    city: str | None = None
+    profession: str | None = None
 
 
 def main():
@@ -27,7 +38,6 @@ def main():
         http_options=types.HttpOptions(timeout=30000)
     )
 
-    # Get details from the user
     user_text = input("Enter user details: ").strip()
 
     if not user_text:
@@ -40,27 +50,38 @@ def main():
         response = client.models.generate_content(
             model="gemini-4-hydrogen",
             contents=f"""
-            Extract the person's details from the following text:
-
+            Extract the person's details from this text:
             {user_text}
+
+            If information is missing, return null.
+            Never guess or invent information.
             """,
             config=types.GenerateContentConfig(
                 response_mime_type="application/json",
-                response_schema=UserProfile
+                response_schema=GeminiUserData
             )
         )
 
-        user = response.parsed
+        extracted_data = response.parsed
 
-        if user is None:
+        if extracted_data is None:
             print("No structured response received.")
             return
 
-        print("\nStructured Response:")
+        # Validate Gemini's response
+        user = UserProfile.model_validate(
+            extracted_data.model_dump()
+        )
+
+        print("\nValidated User Profile:")
         print(user)
 
         print("\nDictionary Format:")
         print(user.model_dump())
+
+    except ValidationError as error:
+        print("\nData Validation Error:")
+        print(error)
 
     except Exception as error:
         print("\nAPI Error:", error)

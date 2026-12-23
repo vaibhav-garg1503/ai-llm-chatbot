@@ -1,26 +1,32 @@
-from pydantic import BaseModel, Field, EmailStr, field_validator
+from pydantic import BaseModel, EmailStr
 
 
-class User(BaseModel):
-    name: str = Field(min_length=2)
-    age: int = Field(ge=18, le=60)
+class UserProfile(BaseModel):
+    name: str
+    age: int
     email: EmailStr
-    city: str | None = None
+    city: str
 
-    @field_validator("name")
-    @classmethod
-    def validate_name(cls, value):
-        if not value.replace(" ", "").isalpha():
-            raise ValueError("Name must contain only letters")
-        return value
+json_data = """
+{
+    "name": "Rahul",
+    "age": "twenty-three",
+    "email": "rahul@gmail.com",
+    "city": "Delhi"
+}
+"""
 
+from pydantic import ValidationError
 
-user = User(
-    name="Vaibhav Garg",
-    age=23,
-    email="vaibhav@gmail.com",
-    city="Gwalior"
-)
+try:
+    user = UserProfile.model_validate_json(json_data)
 
-print(user)
-print(user.model_dump())
+    print("Validated Object:")
+    print(user)
+
+    print("\nPython Dictionary:")
+    print(user.model_dump())
+
+except ValidationError as error:
+    print("\nInvalid Data Received!")
+    print(error)
